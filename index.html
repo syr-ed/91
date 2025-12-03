@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>锅盖头导航</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+        }
+        /* 雪花飘落容器（全屏覆盖，不影响交互） */
+        .snow-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* 允许穿透点击下方元素 */
+            z-index: 10; /* 低于公告弹窗和导航内容 */
+        }
+        /* 雪花样式 */
+        .snowflake {
+            position: absolute;
+            color: #ffffff;
+            opacity: 0.7;
+            font-size: 12px;
+            animation: fall linear infinite;
+        }
+        /* 雪花飘落动画（中规中矩速度：6-8秒下落全程） */
+        @keyframes fall {
+            0% {
+                transform: translateY(-10px) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.7;
+            }
+            90% {
+                opacity: 0.7;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        /* 公告弹窗（强制前置） */
+        .notice-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .notice-content {
+            width: 100%;
+            max-width: 500px;
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 1.5rem;
+            max-height: 80vh;
+            overflow-y: auto;
+            color: #f1f5f9;
+        }
+        .notice-content h2 {
+            color: #f97316;
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 0.8rem;
+            text-align: center;
+        }
+        .notice-content p {
+            line-height: 2;
+            margin-bottom: 1.2rem;
+            font-size: 1.1rem;
+            color: #cbd5e1;
+            text-align: left;
+        }
+        .notice-content .highlight {
+            color: #f97316;
+            font-weight: 600;
+        }
+        .notice-btn {
+            width: 100%;
+            padding: 1rem;
+            background: #64748b;
+            color: #f1f5f9;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: not-allowed;
+            opacity: 0.5;
+            transition: all 0.3s ease;
+            margin-top: 1.5rem;
+            font-size: 1.05rem;
+        }
+        .notice-btn.active {
+            background: #10b981;
+            cursor: pointer;
+            opacity: 1;
+        }
+        .notice-btn.active:hover {
+            background: #059669;
+        }
+
+        /* 主页面（初始隐藏，公告关闭后显示） */
+        body > .main-container {
+            display: none;
+            /* 纯蓝色发光背景 */
+            background: #0f172a;
+            background-image: radial-gradient(rgba(59, 130, 246, 0.3) 1px, transparent 1px);
+            background-size: 40px 40px;
+            box-shadow: inset 0 0 150px rgba(59, 130, 246, 0.4), 0 0 50px rgba(59, 130, 246, 0.1);
+            min-height: 100vh;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+            position: relative;
+            z-index: 5;
+        }
+        /* 头像区域+自动旋转动画 */
+        .avatar-container {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 3px solid #3b82f6;
+            margin-bottom: 1rem;
+            box-shadow: 0 0 25px rgba(59, 130, 246, 0.8), 0 0 40px rgba(59, 130, 246, 0.5);
+            animation: rotateAvatar 10s linear infinite;
+        }
+        @keyframes rotateAvatar {
+            from {
+                transform: rotate(0deg);
+            }
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        .avatar-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        .header h1 {
+            font-size: 2.5rem;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 15px rgba(59, 130, 246, 0.9), 0 0 30px rgba(59, 130, 246, 0.6);
+        }
+        .header p {
+            color: #94a3b8;
+            font-size: 1rem;
+        }
+        .nav-container {
+            width: 100%;
+            max-width: 500px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+        /* 卡片等尺寸设置 */
+        .nav-card {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(8px);
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            z-index: 10;
+        }
+        .nav-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.3);
+        }
+        /* 提卡处卡片样式 */
+        .nav-card.card-card {
+            border: 1px solid rgba(249, 115, 22, 0.3);
+        }
+        .nav-card.card-card:hover {
+            border-color: rgba(249, 115, 22, 0.6);
+        }
+        /* 下载处卡片样式 */
+        .nav-card.card-download {
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        .nav-card.card-download:hover {
+            border-color: rgba(16, 185, 129, 0.6);
+        }
+        /* 小游戏卡片样式 */
+        .nav-card.card-game {
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+        .nav-card.card-game:hover {
+            border-color: rgba(59, 130, 246, 0.6);
+        }
+        .nav-card h2 {
+            color: #ffffff;
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .nav-card .link-btn {
+            display: block;
+            width: 100%;
+            padding: 1rem;
+            color: #ffffff;
+            text-align: center;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: background 0.3s ease;
+            font-size: 1rem;
+        }
+        /* 提卡处按钮颜色 */
+        .link-btn-card {
+            background: #f97316;
+        }
+        .link-btn-card:hover {
+            background: #ea580c;
+        }
+        .nav-card.card-card h2 i {
+            color: #f97316;
+        }
+        /* 下载处按钮颜色 */
+        .link-btn-download {
+            background: #10b981;
+        }
+        .link-btn-download:hover {
+            background: #059669;
+        }
+        .nav-card.card-download h2 i {
+            color: #10b981;
+        }
+        /* 小游戏按钮样式 */
+        .link-btn-game {
+            background: #475569;
+            color: #94a3b8;
+            cursor: not-allowed;
+            opacity: 0.9;
+        }
+        .link-btn-game:hover {
+            background: #475569;
+            color: #94a3b8;
+        }
+        .nav-card.card-game h2 i {
+            color: #3b82f6;
+        }
+        .download-info {
+            color: #94a3b8;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+            padding: 0.8rem;
+            background: rgba(16, 185, 129, 0.1);
+            border-radius: 6px;
+        }
+        .download-info span {
+            color: #10b981;
+            font-weight: 600;
+        }
+        /* 游戏提示 */
+        .game-tip {
+            color: #94a3b8;
+            font-size: 0.95rem;
+            margin-top: 1rem;
+            text-align: center;
+            line-height: 1.6;
+        }
+        .game-tip .update-hint {
+            color: #cbd5e1;
+            font-weight: 500;
+        }
+        .footer {
+            margin-top: auto;
+            color: #64748b;
+            font-size: 0.875rem;
+            padding: 2rem 0;
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+        /* 响应式调整 */
+        @media (max-width: 480px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            .nav-card {
+                min-height: 160px;
+                padding: 1.25rem;
+            }
+            .notice-content h2 {
+                font-size: 1.25rem;
+            }
+            .notice-content p {
+                font-size: 1rem;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- 雪花飘落容器 -->
+    <div class="snow-container" id="snowContainer"></div>
+
+    <!-- 公告弹窗（强制前置） -->
+    <div class="notice-modal">
+        <div class="notice-content" id="noticeContent">
+            <h2>致各位用户的一封信</h2>
+            <p>大家好！我也才15岁，就踏上了文件道路～</p>
+            <p>做文件全凭自己的<span class="highlight">兴趣与爱好</span>，因为我对文件非常感兴趣，所以毅然走上了这条道路！</p>
+            <p>后续我也不会把价格提得太高，坚持以兴趣为导向，用心做好每一份文件～</p>
+            <p>希望你们能陪我一起走下去，见证这个文件群的成长 ❗️❗️❗️</p>
+            <p>联系方式（QQ）：<span class="highlight">2483917618</span>（有问题可随时沟通）</p>
+            <p>（请滚动至底部，即可点击“进入导航”按钮）</p>
+            <button class="notice-btn" id="noticeBtn">我已阅读并支持你～</button>
+        </div>
+    </div>
+
+    <!-- 主页面（公告关闭后显示） -->
+    <div class="main-container">
+        <!-- 头像区域（自动旋转） -->
+        <div class="avatar-container">
+            <!-- 头像路径说明：
+                1. 将你的头像图片（格式为jpg/png）保存到和这个HTML文件相同的文件夹里；
+                2. 把图片命名为“avatar.jpg”（如果是png格式，就改成“avatar.png”）；
+                3. 这里的src填写“avatar.jpg”（或对应的png文件名），即可显示你的头像。
+            -->
+            <img src="avatar.jpg" alt="个人头像">
+        </div>
+        
+        <div class="header">
+            <h1>锅盖头导航</h1>
+            <p>高质量服务</p>
+        </div>
+
+        <div class="nav-container">
+            <!-- 提卡处 -->
+            <div class="nav-card card-card">
+                <h2><i class="fas fa-key"></i> 提卡处</h2>
+                <a href="https://shop.682fk.com/shop/卡网锅盖头" target="_blank" class="link-btn link-btn-card">锅盖头文件提卡处</a>
+            </div>
+
+            <!-- 收费文件下载 -->
+            <div class="nav-card card-download">
+                <h2><i class="fas fa-download"></i> 收费文件下载</h2>
+                <div>
+                    <a href="https://www.123865.com/s/TX79jv-JxpKv?pwd=vS7k#" target="_blank" class="link-btn link-btn-download">点击下载文件</a>
+                    <div class="download-info">
+                        提取码：<span>vS7k</span> | 复制提取码后粘贴即可下载
+                    </div>
+                </div>
+            </div>
+
+            <!-- 赚钱小游戏功能 -->
+            <div class="nav-card card-game">
+                <h2><i class="fas fa-gamepad"></i> 赚钱小游戏功能</h2>
+                <button class="link-btn link-btn-game">暂时未开放</button>
+                <div class="game-tip">
+                    <span class="update-hint">后续将持续更新，开放时间将通过公告通知～</span><br>
+                    敬请关注，感谢支持！
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            © 2025 锅盖头导航 | 稳定 高质量服务 用心服务
+        </div>
+    </div>
+
+    <script>
+        // 雪花生成逻辑
+        function createSnowflakes() {
+            const snowContainer = document.getElementById('snowContainer');
+            const snowCount = 30; // 雪花数量（适中，不拥挤）
+
+            for (let i = 0; i < snowCount; i++) {
+                const snowflake = document.createElement('div');
+                snowflake.classList.add('snowflake');
+                snowflake.textContent = '❄️';
+
+                // 随机位置（左右）
+                const left = Math.random() * 100;
+                // 随机大小（10-16px）
+                const size = 10 + Math.random() * 6;
+                // 随机下落速度（6-8秒，中规中矩）
+                const duration = 6 + Math.random() * 2;
+                // 随机水平偏移（模拟飘动）
+                const offset = Math.random() * 30 - 15;
+
+                // 应用样式
+                snowflake.style.left = `${left}%`;
+                snowflake.style.fontSize = `${size}px`;
+                snowflake.style.animationDuration = `${duration}s`;
+                snowflake.style.animationDelay = `${Math.random() * 5}s`; // 错开下落时间
+                snowflake.style.transform = `translateX(${offset}px)`;
+
+                snowContainer.appendChild(snowflake);
+            }
+        }
+
+        // 页面加载完成后生成雪花
+        window.addEventListener('load', createSnowflakes);
+
+        // 公告滚动到底激活按钮逻辑
+        const noticeContent = document.getElementById('noticeContent');
+        const noticeBtn = document.getElementById('noticeBtn');
+        const mainContainer = document.querySelector('.main-container');
+        const noticeModal = document.querySelector('.notice-modal');
+
+        noticeContent.addEventListener('scroll', () => {
+            const isBottom = noticeContent.scrollTop + noticeContent.clientHeight >= noticeContent.scrollHeight - 10;
+            if (isBottom) {
+                noticeBtn.classList.add('active');
+            }
+        });
+
+        noticeBtn.addEventListener('click', () => {
+            if (noticeBtn.classList.contains('active')) {
+                noticeModal.style.display = 'none';
+                mainContainer.style.display = 'flex';
+            }
+        });
+    </script>
+</body>
+</html>
